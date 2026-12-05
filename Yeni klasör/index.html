@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PiTeleOps AI - OM1 / Fabric / AXIS-OS / RoboPay Console</title>
+
+    <!-- PI NETWORK OFFICIAL SDK (Optional in browser test mode) -->
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: #111827;
+            --border-color: #1f2937;
+            --pi-purple: #e2b714;
+            --pi-accent: #8b5cf6;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --danger: #ef4444;
+            --success: #10b981;
+            --info: #38bdf8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 14px; display: flex; flex-direction: column; gap: 14px; min-height: 100vh; }
+
+        header { background: var(--panel-bg); border: 1px solid var(--border-color); padding: 12px 16px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .logo-box h1 { font-size: 1.2rem; color: var(--pi-purple); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .logo-box span { font-size: 0.73rem; background: rgba(226, 183, 20, 0.15); color: var(--pi-purple); padding: 2px 8px; border-radius: 4px; border: 1px solid var(--pi-purple); }
+        .user-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .btn-lang { background: #1f2937; color: var(--text-main); border: 1px solid #374151; padding: 7px 11px; font-weight: bold; font-size: 0.8rem; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+        .btn-lang:hover { border-color: var(--pi-purple); }
+        .btn-legal { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); padding: 7px 11px; font-weight: bold; font-size: 0.8rem; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+        .btn-legal:hover { border-color: var(--info); }
+        .btn-consent { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid var(--danger); padding: 8px 12px; font-weight: bold; font-size: 0.8rem; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+        .btn-consent.signed { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: var(--success); }
+        .btn-pi { background: var(--pi-purple); color: #000; border: none; padding: 8px 14px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: all 0.2s; touch-action: manipulation; font-size: 0.85rem; }
+        .btn-pi:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+        .btn-pi:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-warn { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid var(--danger); padding: 8px 12px; font-size: 0.78rem; font-weight: bold; border-radius: 8px; cursor: pointer; touch-action: manipulation; }
+        .btn-warn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .dashboard-grid { display: grid; grid-template-columns: 290px 1fr 330px; gap: 14px; flex: 1; }
+        .panel-console { order: 2; }
+        .panel-queue { order: 1; }
+        .panel-parties { order: 3; }
+
+        @media (max-width: 1100px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .panel-console { order: 1; }
+            .panel-queue { order: 2; }
+            .panel-parties { order: 3; }
+        }
+
+        .panel { background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+        .panel-title { font-size: 0.86rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); border-bottom: 1px solid var(--border-color); padding-bottom: 7px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .robot-card { background: rgba(31, 41, 55, 0.5); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; cursor: pointer; transition: border-color 0.2s; touch-action: manipulation; }
+        .robot-card.active { border-color: var(--pi-purple); background: rgba(226, 183, 20, 0.05); }
+        .robot-card.locked { opacity: 0.55; border-color: var(--danger); }
+        .robot-header { display: flex; justify-content: space-between; margin-bottom: 4px; font-weight: bold; font-size: 0.85rem; gap: 6px; }
+        .badge-alert { background: rgba(239, 68, 68, 0.2); color: var(--danger); font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; }
+        .badge-learned { background: rgba(16, 185, 129, 0.2); color: var(--success); font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; }
+        .robot-meta { font-size: 0.78rem; color: var(--text-muted); }
+
+        .video-container { background: #000; border-radius: 8px; position: relative; height: 280px; border: 1px solid var(--border-color); overflow: hidden; display: flex; justify-content: center; align-items: center; }
+        @media (max-width: 600px) { .video-container { height: 235px; } }
+        #canvas-sim { width: 100%; height: 100%; object-fit: contain; background: #050811; touch-action: none; }
+        .teleop-overlay { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.82); padding: 4px 8px; border-radius: 4px; font-size: 0.72rem; font-family: monospace; color: var(--success); max-width: calc(100% - 16px); }
+
+        .protocol-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; background: #080c14; border: 1px solid var(--border-color); border-radius: 8px; padding: 8px; font-size: 0.72rem; font-family: monospace; }
+        .proto-item { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .proto-item b { color: var(--info); }
+
+        .bridge-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; background: #080c14; border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 8px; font-size: 0.72rem; }
+        .bridge-input { flex: 1; min-width: 170px; background: #111827; color: var(--text-main); border: 1px solid #374151; border-radius: 6px; padding: 5px 8px; font-family: monospace; font-size: 0.72rem; }
+
+        .payload-box { background: #060911; border: 1px solid #1f2937; border-radius: 8px; padding: 8px; font-family: monospace; font-size: 0.69rem; color: #93c5fd; max-height: 82px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+
+        .controls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 246px; width: 100%; margin: 0 auto; touch-action: none; }
+        .btn-ctrl { background: #1f2937; border: 1px solid #374151; color: var(--text-main); height: 50px; border-radius: 8px; font-weight: bold; font-size: 0.92rem; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+        .btn-ctrl.pressed, .btn-ctrl:active:not(:disabled) { background: var(--pi-purple); color: #000; }
+        .btn-ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .call-center-panel { background: #070b14; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 280px; }
+        .call-header { display: flex; justify-content: space-between; font-size: 0.8rem; border-bottom: 1px solid #1f2937; padding-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+        .call-box { background: rgba(17, 24, 39, 0.9); border: 1px solid #374151; border-radius: 6px; padding: 10px; font-size: 0.82rem; color: #d1d5db; display: flex; flex-direction: column; gap: 6px; }
+        .call-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .btn-call-act { background: #1f2937; color: var(--text-main); border: 1px solid #374151; padding: 8px; font-size: 0.78rem; font-weight: bold; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+        .btn-call-act:hover:not(:disabled) { border-color: var(--pi-accent); }
+        .btn-call-act:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .party-box { background: rgba(17, 24, 39, 0.9); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 7px; font-size: 0.78rem; }
+        .party-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding-bottom: 5px; border-bottom: 1px solid rgba(31, 41, 55, 0.8); }
+        .party-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .verified-pill { background: rgba(16, 185, 129, 0.16); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 6px; border-radius: 999px; font-size: 0.7rem; font-weight: bold; }
+        .pending-pill { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); padding: 2px 6px; border-radius: 999px; font-size: 0.7rem; font-weight: bold; }
+
+        .trust-box { background: rgba(226, 183, 20, 0.08); border: 1px solid var(--pi-purple); border-radius: 8px; padding: 10px; }
+        .trust-box.low { background: rgba(239, 68, 68, 0.12); border-color: var(--danger); }
+        .trust-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .trust-score { font-size: 1.3rem; font-weight: bold; color: var(--success); }
+        .trust-score.warn { color: var(--pi-purple); }
+        .trust-score.danger { color: var(--danger); }
+        .trust-sub { font-size: 0.75rem; color: var(--text-muted); }
+
+        .ai-test-box { background: rgba(139, 92, 246, 0.1); border: 1px solid var(--pi-accent); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+        .ai-test-box h4 { font-size: 0.8rem; color: var(--pi-accent); }
+
+        .reward-box { text-align: center; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--success); padding: 12px; border-radius: 8px; }
+        .reward-val { font-size: 1.35rem; font-weight: bold; color: var(--success); word-break: break-word; }
+        .reward-account { font-size: 0.73rem; color: var(--pi-purple); margin-top: 4px; }
+        .status-hint { font-size: 0.8rem; text-align: center; color: var(--text-muted); }
+
+        .log-box { font-family: monospace; font-size: 0.72rem; color: var(--text-muted); max-height: 125px; overflow-y: auto; background: #000; padding: 8px; border-radius: 6px; }
+
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); display: none; justify-content: center; align-items: center; padding: 16px; z-index: 999; }
+        .modal-backdrop.open { display: flex; }
+        .modal-card { background: var(--panel-bg); border: 1px solid var(--pi-accent); border-radius: 12px; max-width: 560px; width: 100%; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+        .modal-title { font-size: 1.05rem; font-weight: bold; color: var(--pi-purple); }
+        .legal-tabs { display: flex; gap: 8px; }
+        .legal-tab-btn { flex: 1; background: #1f2937; color: var(--text-muted); border: 1px solid #374151; padding: 7px 10px; border-radius: 8px; font-weight: bold; font-size: 0.78rem; cursor: pointer; }
+        .legal-tab-btn.active { background: rgba(226, 183, 20, 0.15); color: var(--pi-purple); border-color: var(--pi-purple); }
+        .consent-scroll { background: #080c14; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; max-height: 260px; overflow-y: auto; font-size: 0.8rem; line-height: 1.5; color: var(--text-muted); display: flex; flex-direction: column; gap: 8px; }
+        .consent-scroll b { color: var(--text-main); }
+        .consent-check-row { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8rem; cursor: pointer; }
+        .consent-check-row input { margin-top: 3px; width: 15px; height: 15px; cursor: pointer; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+        .btn-secondary { background: #1f2937; color: var(--text-main); border: 1px solid #374151; padding: 8px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.8rem; touch-action: manipulation; }
+        .btn-secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* === KULLANICI ÖZEL CSS ALANI === */
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-box">
+            <h1>π PiTeleOps AI <span id="edition-badge">OM1 · Fabric · AXIS-OS · RoboPay</span></h1>
+        </div>
+        <div class="user-status">
+            <button class="btn-lang" id="lang-toggle-btn" onclick="toggleLanguage()">🌐 EN</button>
+            <button class="btn-legal" id="legal-open-btn" onclick="openLegalModal('privacy')">⚖️ Gizlilik & Şartlar</button>
+            <button class="btn-consent" id="consent-open-btn" onclick="openConsentModal()">! Onam Gerekli</button>
+            <span id="op-status" style="font-size: 0.82rem; color: var(--danger);">Pi Sign-In</span>
+            <button id="login-btn" class="btn-pi" onclick="piAuthenticate()">Pi Sign-In</button>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- SOL PANEL: ROBOT KUYRUĞU -->
+        <div class="panel panel-queue">
+            <div class="panel-title"><span id="queue-title">Robot & Asistan Kuyruğu</span> <span class="badge-alert" id="queue-badge">4 Canlı Görev</span></div>
+
+            <div class="robot-card active" id="card-bot-0" onclick="selectRobotByIndex(0, this)">
+                <div class="robot-header">
+                    <span id="bot0-name">AMR-Depo Robotu #402</span>
+                    <span class="badge-alert" id="bot0-alert">Trafik / Yaya Sahası</span>
+                </div>
+                <div class="robot-meta" id="bot0-meta">Konum: Şehir Koridoru 4-B | OM1 HAL</div>
+                <div class="robot-meta" id="bot0-reward" style="margin-top: 3px; color: var(--pi-purple);">Ödül: 0.0000002 π / Kurtarma</div>
+            </div>
+
+            <div class="robot-card" id="card-bot-1" onclick="selectRobotByIndex(1, this)">
+                <div class="robot-header">
+                    <span id="bot1-name">Teslimat Dronu #109</span>
+                    <span class="badge-alert" id="bot1-alert">Rüzgâr / İrtifa Riski</span>
+                </div>
+                <div class="robot-meta" id="bot1-meta">Konum: Hava Sektörü C-12 | RoboPay Air</div>
+                <div class="robot-meta" id="bot1-reward" style="margin-top: 3px; color: var(--pi-purple);">Ödül: 0.0000003 π / Kurtarma</div>
+            </div>
+
+            <div class="robot-card" id="card-bot-2" onclick="selectRobotByIndex(2, this)">
+                <div class="robot-header">
+                    <span id="bot2-name">Çağrı Asistanı #204</span>
+                    <span class="badge-alert" id="bot2-alert">Sesli AI / Teyit İhtiyacı</span>
+                </div>
+                <div class="robot-meta" id="bot2-meta">Müşteri: @kullanici_ali | Fabric Agent</div>
+                <div class="robot-meta" id="bot2-reward" style="margin-top: 3px; color: var(--pi-purple);">Ödül: 0.0000004 π / Çözüm</div>
+            </div>
+
+            <div class="robot-card" id="card-bot-3" onclick="selectRobotByIndex(3, this)">
+                <div class="robot-header">
+                    <span id="bot3-name">Ev Asistan Robotu #508</span>
+                    <span class="badge-alert" id="bot3-alert">Ev İçi / Kırılgan Eşya</span>
+                </div>
+                <div class="robot-meta" id="bot3-meta">Konum: Salon-Mutfak Koridoru | AXIS-OS Guard</div>
+                <div class="robot-meta" id="bot3-reward" style="margin-top: 3px; color: var(--pi-purple);">Ödül: 0.0000005 π / Görev</div>
+            </div>
+
+            <div class="trust-box" id="trust-card">
+                <div class="trust-header">
+                    <span id="trust-label" style="font-size: 0.8rem; font-weight: bold;">Güvenilirlik Puanı</span>
+                    <span class="trust-score" id="trust-score-val">100 / 100</span>
+                </div>
+                <div class="trust-sub" id="trust-status-text">Görev ataması aktif (Min: 80 puan). Sürüş sırasında kural ihlalinde -1 puan düşer.</div>
+            </div>
+        </div>
+
+        <!-- ORTA PANEL: SÜRÜŞ VE KONTROL KONSOLU -->
+        <div class="panel panel-console">
+            <div class="panel-title">
+                <span id="active-bot-title">Canlı Konsol: AMR-Depo Robotu #402</span>
+                <span id="sim-status-badge" style="color: var(--pi-purple); font-weight: bold;">● GÖREVDE</span>
+            </div>
+
+            <div class="protocol-strip">
+                <div class="proto-item" id="proto-om1"><b>OM1 HAL:</b> zenoh/cmd_vel</div>
+                <div class="proto-item" id="proto-fabric"><b>FABRIC:</b> task/offer-ready</div>
+                <div class="proto-item" id="proto-axis"><b>AXIS-OS:</b> SafetyGuard OK</div>
+                <div class="proto-item" id="proto-robopay"><b>ROBOSPAY:</b> tunnel/verified</div>
+            </div>
+
+            <div class="bridge-bar">
+                <span id="bridge-mode-label" style="color: var(--info); font-family: monospace;">Bridge: local-sim</span>
+                <input class="bridge-input" id="bridge-url-input" type="text" placeholder="http://127.0.0.1:8787/bridge">
+                <button class="btn-secondary" id="bridge-apply-btn" onclick="applyBridgeUrl()">Bağla</button>
+            </div>
+
+            <!-- 2D SIMULATION VIEWPORT -->
+            <div class="video-container" id="viewport-sim">
+                <canvas id="canvas-sim" width="520" height="280"></canvas>
+                <div class="teleop-overlay" id="sensor-overlay">Kırmızı ışık, araç, yaya ve engellere dikkat edin</div>
+            </div>
+
+            <!-- CALL CENTER VIEWPORT -->
+            <div class="call-center-panel" id="viewport-call" style="display: none;">
+                <div class="call-header">
+                    <span id="call-session-title">📞 Canlı Çağrı Oturumu: #204</span>
+                    <span id="call-session-status" style="color: var(--pi-purple);">Durum: Operatör Müdahalesi</span>
+                </div>
+                <div class="call-box">
+                    <div><b id="call-cust-label">Müşteri Talebi:</b> <span id="call-cust-text">"Hesabıma yanlış kargo ücreti yansıtılmış, teyitli iade ve adres güncellemesi istiyorum!"</span></div>
+                    <div><b id="call-ai-label">AI Durumu:</b> <span id="call-ai-text">Teyitsiz işlem riski nedeniyle operatör doğrulaması bekleniyor.</span></div>
+                </div>
+                <div class="call-actions">
+                    <button class="btn-call-act" id="call-btn-verify" onclick="handleCallAction('VERIFY')">✓ Kimlik/Adres Teyit Et & Çöz</button>
+                    <button class="btn-call-act" id="call-btn-transfer" onclick="handleCallAction('TRANSFER')">↗ İlgili Birime Aktar</button>
+                    <button class="btn-call-act" id="call-btn-wrong" onclick="handleCallAction('WRONG_INFO')" style="color: var(--danger);">✕ Doğrulanmamış Bilgi (-1 Ceza)</button>
+                    <button class="btn-call-act" id="call-btn-early" onclick="handleCallAction('CLOSE_EARLY')" style="color: var(--danger);">✕ Erken Kapat (-1 Ceza)</button>
+                </div>
+            </div>
+
+            <div id="drive-instruction" style="text-align: center; font-size: 0.83rem; color: var(--text-muted);">
+                <b>W, A, S, D</b> veya <b>Ok Tuşları (▲ ▼ ◀ ▶)</b> ya da butonlarla (basılı tutarak) yeşil <b>HEDEF ALAN</b> kutusuna götürün.
+            </div>
+
+            <div class="controls-grid" id="movement-controls">
+                <div></div>
+                <button class="btn-ctrl" id="btn-w" data-dir="UP">W ▲</button>
+                <div></div>
+                <button class="btn-ctrl" id="btn-a" data-dir="LEFT">A ◀</button>
+                <button class="btn-ctrl" id="btn-s" data-dir="DOWN">S ▼</button>
+                <button class="btn-ctrl" id="btn-d" data-dir="RIGHT">D ▶</button>
+            </div>
+
+            <button class="btn-pi" id="complete-btn" style="width: 100%; margin-top: 4px; background: var(--success); color: #fff;" onclick="completeTask()">
+                ✓ Görevi Başarıyla Tamamla & π Ödülünü Al
+            </button>
+            <div class="status-hint" id="zone-hint">Durum: Robot hedef alanın dışında.</div>
+
+            <div class="payload-box" id="bridge-payload-view">{}</div>
+        </div>
+
+        <!-- SAĞ PANEL: ÖĞRENME HAFIZASI & MUHATTAPLAR -->
+        <div class="panel panel-parties">
+            <div class="panel-title" id="parties-title">Muhattaplar & Doğrulama</div>
+
+            <div class="party-box">
+                <div class="party-row">
+                    <div>
+                        <div id="sender-label" style="color: var(--text-muted); font-size: 0.7rem;">GÖNDERİCİ / HİZMET SAHİBİ</div>
+                        <strong id="sender-handle">@depomerk_pi</strong>
+                    </div>
+                    <span class="verified-pill" id="sender-badge">Pi Verify ✓</span>
+                </div>
+                <div class="party-row">
+                    <div>
+                        <div id="receiver-label" style="color: var(--text-muted); font-size: 0.7rem;">ALICI / MÜŞTERİ</div>
+                        <strong id="receiver-handle">@alici_ayse_pi</strong>
+                    </div>
+                    <span class="verified-pill" id="receiver-badge">Pi Verify ✓</span>
+                </div>
+                <div class="party-row">
+                    <div>
+                        <div id="operator-label" style="color: var(--text-muted); font-size: 0.7rem;">OPERATÖR</div>
+                        <strong id="operator-handle">Pi Sign-In</strong>
+                    </div>
+                    <span class="pending-pill" id="operator-verify-badge">Pi Sign-In</span>
+                </div>
+                <button class="btn-warn" id="incident-btn" onclick="reportIncident()">
+                    ! Aksaklık Kaydı Oluştur (Etiketle)
+                </button>
+            </div>
+
+            <!-- OTONOM AI ÖĞRENME TESTİ -->
+            <div class="ai-test-box">
+                <h4 id="ai-learn-title">🧠 Yapay Zekâ Öğrenme Döngüsü</h4>
+                <div style="font-size: 0.75rem; color: var(--text-muted);" id="ai-learn-status">
+                    AI şu an 0 senaryoyu ceza almadan tamamlanan görevlerden öğrendi.
+                </div>
+                <div style="font-size: 0.73rem; color: var(--pi-purple);" id="active-scenario-banner">
+                    Aktif Senaryo: Beklemede
+                </div>
+                <button class="btn-secondary" id="btn-test-scenario" style="border-color: var(--pi-accent); color: #c084fc;" onclick="testLearnedScenario()">
+                    🧪 Öğrenilen Senaryoyu Test Et
+                </button>
+                <button class="btn-secondary" id="btn-clear-memory" style="font-size: 0.72rem; padding: 5px;" onclick="clearLearnedMemory()">
+                    🔄 Öğrenilen Hafızayı Sıfırla
+                </button>
+                <button class="btn-secondary" id="btn-reset-test" style="font-size: 0.72rem; padding: 5px;" onclick="resetTestSession()">
+                    🧪 Test Puan/Bakiyeyi Sıfırla
+                </button>
+            </div>
+
+            <div class="reward-box">
+                <div id="balance-label" style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Bakiyenizdeki Kazanılan Pi</div>
+                <div class="reward-val" id="pi-balance">0.0000000 π</div>
+                <div class="reward-account" id="reward-account-label">Hesap: Pi Sign-In</div>
+            </div>
+
+            <div class="panel-title" id="logs-title" style="margin-top: 2px;">Telemetri & Protokol Logları</div>
+            <div class="log-box" id="log-console"></div>
+        </div>
+    </div>
+
+    <!-- Zorunlu Pioneer Onam Formu Modal -->
+    <div class="modal-backdrop" id="consent-modal">
+        <div class="modal-card">
+            <div class="modal-title" id="consent-modal-title">📄 Pioneer Teleoperasyon & Veri Onam Formu</div>
+            <div class="consent-scroll" id="consent-modal-body"></div>
+            <label class="consent-check-row">
+                <input type="checkbox" id="consent-checkbox">
+                <span id="consent-checkbox-label">Yukarıdaki onam metnini okudum ve test/operasyon için kabul ediyorum.</span>
+            </label>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="consent-cancel-btn" onclick="closeConsentModal()">Kapat</button>
+                <button class="btn-pi" id="consent-accept-btn" onclick="acceptConsent()">Onayı Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gizlilik Politikası & Hizmet Şartları Modal -->
+    <div class="modal-backdrop" id="legal-modal">
+        <div class="modal-card">
+            <div class="modal-title" id="legal-modal-title">⚖️ Gizlilik Politikası & Hizmet Şartları</div>
+            <div class="legal-tabs">
+                <button class="legal-tab-btn active" id="tab-privacy-btn" onclick="switchLegalTab('privacy')">Gizlilik Politikası</button>
+                <button class="legal-tab-btn" id="tab-terms-btn" onclick="switchLegalTab('terms')">Hizmet Şartları</button>
+            </div>
+            <div class="consent-scroll" id="legal-modal-body"></div>
+            <div class="modal-actions">
+                <button class="btn-pi" id="legal-close-btn" onclick="closeLegalModal()">Tamam</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const i18n = {
+            tr: {
+                htmlLang: "tr",
+                langBtn: "🌐 EN",
+                legalBtn: "⚖️ Gizlilik & Şartlar",
+                tabPrivacy: "Gizlilik Politikası",
+                tabTerms: "Hizmet Şartları",
+                legalCloseBtn: "Tamam",
+                legalModalTitle: "⚖️ Gizlilik Politikası & Hizmet Şartları",
+                privacyBody: `
+                    <p><b>1. Kapsam ve Amaç:</b> Bu politika, PiTeleOps AI (OM1 · Fabric · AXIS-OS · RoboPay) konsolunda simülasyon, teleoperasyon testi, senaryo öğrenme ve protokol köprüsü (bridge) işlemleri sırasında işlenen verileri açıklar.</p>
+                    <p><b>2. İşlenen Veriler ve Kimlik Bilgileri:</b> Pi SDK üzerinden kimlik doğrulaması yapıldığında Pioneer kullanıcı adı gibi kapsam dahilindeki hesap bilgileri oturum boyunca kullanılır; SDK bulunmayan tarayıcı test modunda yerel test oturumu (<code>@test_pioneer</code>) açılır. Görev yönlendirme, kural ihlali/ceza, aksaklık (incident) ve bakiye/puan kayıtları oturum ve telemetri olaylarında tutulur.</p>
+                    <p><b>3. Yerel Depolama ve Harici Köprü (Bridge):</b> Ceza almadan tamamlanan görevlerden öğrenilen AI desenleri tarayıcınızdaki <code>localStorage</code> (<code>pi_learned_patterns</code>) alanında saklanır. Harici köprü URL'si tanımladığınızda aksiyon zarfları (<code>piteleops-bridge-v1</code>) belirttiğiniz HTTP uç noktasına JSON olarak gönderilir; URL tanımlı değilse veriler yerel simülasyonda kalır.</p>
+                    <p><b>4. Güvenlik ve Saklama:</b> AXIS-OS güvenlik kontrolleri ve oturum logları operasyon/test bütünlüğü için tutulur. "Öğrenilen Hafızayı Sıfırla" ve "Test Puan/Bakiyeyi Sıfırla" butonları yerel öğrenilen desenleri ve test oturumu puan/bakiye değerlerini sıfırlamanızı sağlar.</p>
+                `,
+                termsBody: `
+                    <p><b>1. Hizmetin Niteliği ve Test Modu:</b> PiTeleOps AI konsolu; kara robotu (#402), teslimat dronu (#109), çağrı asistanı (#204) ve ev asistanı (#508) senaryoları için simülasyon, operatör müdahalesi ve protokol köprüsü test ortamı sunar. Varsayılan bakiye ve ödül gösterimleri test/simülasyon amaçlıdır.</p>
+                    <p><b>2. Onam ve Operatör Sorumluluğu:</b> Konsolu ve kontrol mekanizmalarını kullanmadan önce teleoperasyon onam formunun onaylanması gerekir. Kullanıcı; sürüş/uçuş/ev içi güvenlik kurallarına, trafik/yaya/engel uyarılarına ve çağrı teyit adımlarına uymaktan sorumludur.</p>
+                    <p><b>3. Güvenilirlik Puanı ve Kural İhlalleri:</b> Başlangıç güvenilirlik puanı 100/100'dür. Kural ihlalleri veya hatalı/erken çağrı işlemlerinde -1 puan düşer ve puan 80'in altına indiğinde yeni görev ataması durur.</p>
+                    <p><b>4. AI Öğrenme Döngüsü ve Harici Köprü Sorumluluğu:</b> Ceza almadan tamamlanan görevler öğrenilmiş senaryo olarak kaydedilebilir; sistem çıktıları ve otomatik çözümler test/denetim gözetiminde değerlendirilmelidir. Üçüncü taraf veya yerel bridge sunucularının erişilebilirliği ve güvenliği yapılandıran tarafa aittir.</p>
+                `,
+                editionBadge: "OM1 · Fabric · AXIS-OS · RoboPay",
+                consentBtnUnsigned: "! Onam Gerekli",
+                consentBtnSigned: "✓ Onam Onaylandı",
+                signInPending: "Pi Sign-In",
+                signInVerified: (u, isTest) => isTest ? `Pi Sign-In: @${u} (Test Modu)` : `Pi Sign-In: @${u}`,
+                loginBtn: "Pi Sign-In",
+                queueTitle: "Robot & Asistan Kuyruğu",
+                liveTasks: "4 Canlı Görev",
+                assignmentOff: "Görev Ataması Kapalı",
+                authLockedShort: "Onam / Pi Sign-In",
+                learnedBadge: "AI Öğrendi ✓",
+                bots: [
+                    {
+                        id: "Bot-402",
+                        name: "AMR-Depo Robotu #402",
+                        alert: "Trafik / Yaya Sahası",
+                        meta: "Konum: Şehir Koridoru 4-B | OM1 HAL",
+                        rewardText: "Ödül: 0.0000002 π / Kurtarma",
+                        sender: "@depomerk_pi",
+                        receiver: "@alici_ayse_pi",
+                        type: "ground",
+                        patternKey: "red_light_ground",
+                        scenarioName: "Kırmızı Işık & Şerit Güvenliği",
+                        om1Topic: "robot/tunnel/action -> /cmd_vel",
+                        fabricRole: "courier-offer",
+                        axisGuard: "velocity-limit-ok",
+                        robopayState: "escrow-ready"
+                    },
+                    {
+                        id: "Bot-109",
+                        name: "Teslimat Dronu #109",
+                        alert: "Rüzgâr / İrtifa Riski",
+                        meta: "Konum: Hava Sektörü C-12 | RoboPay Air",
+                        rewardText: "Ödül: 0.0000003 π / Kurtarma",
+                        sender: "@lojistik_hub_pi",
+                        receiver: "@alici_kargo_pi",
+                        type: "air",
+                        patternKey: "air_storm_zone",
+                        scenarioName: "Fırtına & Türbülans Koridoru",
+                        om1Topic: "om1-air/setpoint",
+                        fabricRole: "aerial-dispatch",
+                        axisGuard: "altitude-guard-ok",
+                        robopayState: "tunnel-active"
+                    },
+                    {
+                        id: "Bot-204",
+                        name: "Çağrı Asistanı #204",
+                        alert: "Sesli AI / Teyit İhtiyacı",
+                        meta: "Müşteri: @kullanici_ali | Fabric Agent",
+                        rewardText: "Ödül: 0.0000004 π / Çözüm",
+                        sender: "@musteri_hizmetleri_pi",
+                        receiver: "@kullanici_ali_pi",
+                        type: "call",
+                        patternKey: "call_verification_flow",
+                        scenarioName: "Kimlik/Adres Teyit & İade Akışı",
+                        om1Topic: "om1-voice/policy",
+                        fabricRole: "service-negotiation",
+                        axisGuard: "policy-guard-ok",
+                        robopayState: "settlement-ready"
+                    },
+                    {
+                        id: "Bot-508",
+                        name: "Ev Asistan Robotu #508",
+                        alert: "Ev İçi / Kırılgan Eşya",
+                        meta: "Konum: Salon-Mutfak Koridoru | AXIS-OS Guard",
+                        rewardText: "Ödül: 0.0000005 π / Görev",
+                        sender: "@ev_sahibi_pi",
+                        receiver: "@servis_noktasi_pi",
+                        type: "home",
+                        patternKey: "kitchen_hot_zone",
+                        scenarioName: "Mutfak Isı & Kırılgan Eşya Güvenliği",
+                        om1Topic: "om1-sim/home-vel",
+                        fabricRole: "home-service",
+                        axisGuard: "joint-proximity-guard",
+                        robopayState: "paid-endpoint-ok"
+                    }
+                ],
+                trustLabel: "Güvenilirlik Puanı",
+                trustActive: (min) => `Görev ataması aktif (Min: ${min} puan). Sürüş sırasında kural ihlalinde -1 puan düşer.`,
+                trustWarn: (score, min) => `Dikkat: Puanınız düştü (${score}/100). ${min} altına inerse görev ataması durur.`,
+                trustLocked: (score, min) => `Güvenilirlik puanı ${min} altına düştü (${score}). Görev atanmıyor!`,
+                trustNeedAccess: "Onam formunu kaydedip Pi Sign-In ile test oturumu başlatın.",
+                consoleTitle: (bot) => `Canlı Konsol: ${bot}`,
+                driveInstruction: "<b>W, A, S, D</b> veya <b>Ok Tuşları (▲ ▼ ◀ ▶)</b> ya da butonlarla (basılı tutarak) yeşil <b>HEDEF ALAN</b> kutusuna götürün.",
+                callInstruction: "Müşteri talebini inceleyin ve operatör doğrulaması ile doğru eylemi seçin.",
+                completeBtn: "✓ Görevi Başarıyla Tamamla & π Ödülünü Al",
+                partiesTitle: "Muhattaplar & Doğrulama",
+                senderLabel: "GÖNDERİCİ / HİZMET SAHİBİ",
+                receiverLabel: "ALICI / MÜŞTERİ",
+                operatorLabel: "OPERATÖR",
+                verifiedBadge: "Pi Verify ✓",
+                operatorPendingHandle: "Pi Sign-In",
+                operatorPendingBadge: "Pi Sign-In",
+                operatorVerifiedBadge: "Pi Sign-In ✓",
+                incidentBtn: "! Aksaklık Kaydı Oluştur (Etiketle)",
+                balanceLabel: "Bakiyenizdeki Kazanılan Pi",
+                rewardAccountPending: "Hesap: Pi Sign-In",
+                rewardAccountActive: (u, isTest) => isTest ? `Test Hesabı: @${u}` : `Ödül Hesabı: @${u}`,
+                logsTitle: "Telemetri & Protokol Logları",
+                aiLearnTitle: "🧠 Yapay Zekâ Öğrenme Döngüsü",
+                learnStatus: (count) => `AI şu an ${count} senaryoyu ceza almadan tamamlanan görevlerden öğrendi.`,
+                activeScenarioIdle: "Aktif Senaryo: Beklemede",
+                activeScenarioRunning: (name, learned) => `Aktif Senaryo: ${name} (${learned ? "AI Öğrenmiş - Oto Çözüm" : "Öğrenilmemiş - Müdahale Gerekli"})`,
+                testScenarioBtn: "🧪 Öğrenilen Senaryoyu Test Et",
+                clearMemoryBtn: "🔄 Öğrenilen Hafızayı Sıfırla",
+                resetTestBtn: "🧪 Test Puan/Bakiyeyi Sıfırla",
+                bridgeApplyBtn: "Bağla",
+                callSessionTitle: "📞 Canlı Çağrı Oturumu: #204",
+                callSessionStatus: "Durum: Operatör Müdahalesi",
+                callCustLabel: "Müşteri Talebi:",
+                callCustText: "\"Hesabıma yanlış kargo ücreti yansıtılmış, teyitli iade ve adres güncellemesi istiyorum!\"",
+                callAiLabel: "AI Durumu:",
+                callAiTextDefault: "Teyitsiz işlem riski nedeniyle operatör doğrulaması bekleniyor.",
+                callBtnVerify: "✓ Kimlik/Adres Teyit Et & Çöz",
+                callBtnTransfer: "↗ İlgili Birime Aktar",
+                callBtnWrong: "✕ Doğrulanmamış Bilgi (-1 Ceza)",
+                callBtnEarly: "✕ Erken Kapat (-1 Ceza)",
+                consentModalTitle: "📄 Pioneer Teleoperasyon & Veri Onam Formu",
+                consentModalBody: `
+                    <p><b>1. Test & Operasyon Onamı:</b> OM1, Fabric, AXIS-OS ve RoboPay entegre teleoperasyon simülasyonunu ve senaryo testlerini başlatmak için bu onam kutusunu işaretleyin.</p>
+                    <p><b>2. Pi Sign-In Test Modu:</b> Uygulama/Pi Browser yüklü değilse tarayıcı test oturumu (@test_pioneer) otomatik açılır ve ödüller test bakiyesine işlenir.</p>
+                    <p><b>3. Güvenilirlik & Öğrenme:</b> Başlangıç puanı 100/100'dür. İhlallerde -1 puan düşer, 80 altında görev ataması durur; ceza almadan tamamlanan görevler AI hafızasına kaydedilir.</p>
+                `,
+                consentCheckboxLabel: "Yukarıdaki onam metnini okudum ve test/operasyon için kabul ediyorum.",
+                consentCancelBtn: "Kapat",
+                consentAcceptBtn: "Onayı Kaydet",
+                logInit: "[Sistem] PiTeleOps (OM1 · Fabric · AXIS-OS · RoboPay) tarayıcı test modunda hazır.",
+                logConsentSaved: "[Onam] Pioneer teleoperasyon onam formu onaylandı.",
+                logTestSignIn: (u) => `[Pi Sign-In] SDK yüklü değil; tarayıcı test hesabı @${u} aktif edildi.`,
+                logDispatch: (botId, op) => `[FABRIC+ROBOSPAY] ${botId} görevi @${op} operatörüne hatasız atandı (AXIS-OS Guard aktif).`,
+                logPenalty: (reason, op, score) => `[CEZA] -1 Puan (${reason}) | Operatör: ${op} | Puan: ${score}/100`,
+                logLearn: (patternKey) => `[AI ÖĞRENDİ] Ceza yemeden tamamlanan görevden (${patternKey}) senaryosu öğrenildi!`,
+                logNotLearnedPenalty: (patternKey) => `[ÖĞRENİLMEDİ] Görevde ceza puanı alındığı için (${patternKey}) senaryosu öğrenilmedi.`,
+                logAutoSolve: (patternKey) => `[OTOMATİK ÇÖZÜM] AI öğrendiği (${patternKey}) senaryosunu operatör cezası olmadan çözdü!`,
+                logScenarioActivated: (name) => `[SENARYO AKTİF] "${name}" test senaryosu simülasyonda aktif edildi.`,
+                logTestReset: "[TEST SIFIRLANDI] Güvenilirlik puanı 100/100 ve bakiye 0.0000000 π olarak sıfırlandı.",
+                logBridgeSet: (url) => url ? `[BRIDGE] Harici köprü adresi ayarlandı: ${url}` : "[BRIDGE] Yerel simülasyon moduna dönüldü.",
+                logBridgeHealthOk: (url, evCount) => `[BRIDGE OK] ${url} bağlantısı aktif (Sunucu olayı: ${evCount}).`,
+                logBridgeAck: (eventId, trust, pi) => `[BRIDGE ACK #${eventId}] AXIS-OS doğrulandı | Sunucu Puan: ${trust} | Bakiye: ${pi} π`,
+                alertConsentRequired: "Testi başlatmak için önce Onam penceresinden kutuyu işaretleyip Onayı Kaydet butonuna basın.",
+                alertConsentCheckboxMissing: "Devam etmek için onay kutusunu işaretlemelisiniz.",
+                alertTaskSuccess: (amt, op, learnedNow) => `Başarılı! +${amt} π ödül @${op} hesabına yansıtıldı.${learnedNow ? "\n(Ceza alınmadığı için bu senaryo AI tarafından öğrenildi!)" : ""}`,
+                alertNoRewardOutside: "Robot henüz HEDEF ALAN içinde değil!",
+                alertIncidentLogged: (name, op) => `Aksaklık kaydı oluşturuldu!\nRobot: ${name}\nOperatör: ${op}`,
+                alertTestAutoSolved: (name) => `[TEST AKTİF & OTOMATİK ÇÖZÜLDÜ] "${name}" senaryosu aktif edildi ve AI öğrendiği çözümle sorunu çözdü!`,
+                alertTestNeedsIntervention: (name) => `[SENARYO AKTİF] "${name}" senaryosu şu an aktif! Senaryoyu ceza yemeden tamamlayın ki AI öğrensin.`,
+                alertMemoryCleared: "Öğrenilen tüm AI desenleri sıfırlandı.",
+                reasonObstacle: "Sabit engele veya işletme cephesine temas",
+                reasonRedLight: "Araç ışığı kırmızı iken şeride girme",
+                reasonCarHit: "Hareketli araçla çarpışma",
+                reasonPedHit: "Sürüş sırasında yayaya çarpma",
+                reasonPedRedLight: "Yaya ışığı kırmızı iken yaya geçidine girme",
+                reasonWindZone: "Türbülans/rüzgâr koridoruna girme",
+                reasonStormZone: "Fırtına/irtifa tehlike bölgesine girme",
+                reasonAirHazard: "Sürüş sırasında hareketli hava engeline çarpma",
+                reasonHomeHot: "Mutfak sıcak bölgeye girme",
+                reasonHomeFragile: "Kırılgan eşya alanına çarpma",
+                reasonCallWrong: "Doğrulanmamış bilgi verilmesi",
+                reasonCallEarly: "Çağrının erken kapatılması",
+                lightRed: "KIRMIZI",
+                lightGreen: "YEŞİL",
+                overlayGround: (carLight, pedLight) => `Araç Işığı: ${carLight} | Yaya Işığı: ${pedLight}`,
+                overlayAir: "Türbülans, fırtına ve hareketli hava engellerinden kaçının",
+                overlayHome: "Mutfak sıcak bölge ve kırılgan eşyalara çarpmadan hedef alana gidin",
+                hintLocked: "Test için: Onam kutusunu kaydedin ve Pi Sign-In ile giriş yapın.",
+                hintTarget: "Hazır: Robot HEDEF ALANDA! Butona basarak ödülü test bakiyesine alabilirsiniz.",
+                hintMoving: "Kaldırıma, işletmelere, ışıklara, araçlara, yayalara ve engellere dikkat edin.",
+                hintCall: "Durum: Çağrı oturumu aktif. Doğru eylemi seçip görevi tamamlayın."
+            },
+            en: {
+                htmlLang: "en",
+                langBtn: "🌐 TR",
+                legalBtn: "⚖️ Privacy & Terms",
+                tabPrivacy: "Privacy Policy",
+                tabTerms: "Terms of Service",
+                legalCloseBtn: "Done",
+                legalModalTitle: "⚖️ Privacy Policy & Terms of Service",
+                privacyBody: `
+                    <p><b>1. Scope & Purpose:</b> This policy describes how data is handled during simulation, teleoperation testing, scenario learning, and protocol bridge operations in the PiTeleOps AI (OM1 · Fabric · AXIS-OS · RoboPay) console.</p>
+                    <p><b>2. Data Processed & Identity:</b> When authenticating via Pi SDK, authorized account details such as your Pioneer username are used for the session; in browser test mode without the SDK, a local test session (<code>@test_pioneer</code>) is started. Task dispatch, rule violation/penalty, incident, and balance/score records are kept in session and telemetry events.</p>
+                    <p><b>3. Local Storage & External Bridge:</b> AI scenarios learned from penalty-free completed tasks are stored locally in your browser's <code>localStorage</code> (<code>pi_learned_patterns</code>). When you configure a bridge URL, action envelopes (<code>piteleops-bridge-v1</code>) are sent as JSON to that endpoint; otherwise they remain in local simulation.</p>
+                    <p><b>4. Security & Reset Controls:</b> AXIS-OS safety checks and session logs support operational/test integrity. You can reset learned patterns and test score/balance anytime using the reset buttons.</p>
+                `,
+                termsBody: `
+                    <p><b>1. Nature of Service & Test Mode:</b> The PiTeleOps AI console provides simulation, operator intervention, and protocol bridge testing for ground bot (#402), delivery drone (#109), call assistant (#204), and home assistant (#508) workflows. Default balance and reward figures are for test/simulation purposes.</p>
+                    <p><b>2. Consent & Operator Responsibility:</b> Approving the teleoperation consent form is required before running controls. Operators are responsible for following safety rules, traffic/pedestrian/obstacle signals, and call verification steps.</p>
+                    <p><b>3. Trust Score & Violations:</b> The starting trust score is 100/100. Violations or improper/early call closures deduct 1 point, and task assignment stops if the score drops below 80.</p>
+                    <p><b>4. AI Learning Loop & Bridge Responsibility:</b> Tasks completed without penalties may be saved as learned scenarios; automated resolutions should be reviewed under test/audit oversight. Availability and security of any external or local bridge server rest with the party configuring it.</p>
+                `,
+                editionBadge: "OM1 · Fabric · AXIS-OS · RoboPay",
+                consentBtnUnsigned: "! Consent Required",
+                consentBtnSigned: "✓ Consent Approved",
+                signInPending: "Pi Sign-In",
+                signInVerified: (u, isTest) => isTest ? `Pi Sign-In: @${u} (Test)` : `Pi Sign-In: @${u}`,
+                loginBtn: "Pi Sign-In",
+                queueTitle: "Robot & Assistant Queue",
+                liveTasks: "4 Live Tasks",
+                assignmentOff: "Task Assignment Off",
+                authLockedShort: "Consent / Pi Sign-In",
+                learnedBadge: "AI Learned ✓",
+                bots: [
+                    {
+                        id: "Bot-402",
+                        name: "AMR Warehouse Bot #402",
+                        alert: "Traffic / Ped Zone",
+                        meta: "Location: Urban Corridor 4-B | OM1 HAL",
+                        rewardText: "Reward: 0.0000002 π / Recovery",
+                        sender: "@warehouse_hub_pi",
+                        receiver: "@recipient_alex_pi",
+                        type: "ground",
+                        patternKey: "red_light_ground",
+                        scenarioName: "Red Light & Lane Safety",
+                        om1Topic: "robot/tunnel/action -> /cmd_vel",
+                        fabricRole: "courier-offer",
+                        axisGuard: "velocity-limit-ok",
+                        robopayState: "escrow-ready"
+                    },
+                    {
+                        id: "Bot-109",
+                        name: "Delivery Drone #109",
+                        alert: "Wind / Altitude Risk",
+                        meta: "Location: Air Sector C-12 | RoboPay Air",
+                        rewardText: "Reward: 0.0000003 π / Recovery",
+                        sender: "@logistics_ops_pi",
+                        receiver: "@receiver_maya_pi",
+                        type: "air",
+                        patternKey: "air_storm_zone",
+                        scenarioName: "Storm & Turbulence Corridor",
+                        om1Topic: "om1-air/setpoint",
+                        fabricRole: "aerial-dispatch",
+                        axisGuard: "altitude-guard-ok",
+                        robopayState: "tunnel-active"
+                    },
+                    {
+                        id: "Bot-204",
+                        name: "Call Assistant #204",
+                        alert: "Voice AI / Verification",
+                        meta: "Customer: @user_ali | Fabric Agent",
+                        rewardText: "Reward: 0.0000004 π / Resolution",
+                        sender: "@customer_service_pi",
+                        receiver: "@user_ali_pi",
+                        type: "call",
+                        patternKey: "call_verification_flow",
+                        scenarioName: "ID/Address Verification & Refund Flow",
+                        om1Topic: "om1-voice/policy",
+                        fabricRole: "service-negotiation",
+                        axisGuard: "policy-guard-ok",
+                        robopayState: "settlement-ready"
+                    },
+                    {
+                        id: "Bot-508",
+                        name: "Home Assistant Bot #508",
+                        alert: "Indoor / Fragile Items",
+                        meta: "Location: Living Room-Kitchen | AXIS-OS Guard",
+                        rewardText: "Reward: 0.0000005 π / Task",
+                        sender: "@home_owner_pi",
+                        receiver: "@drop_point_pi",
+                        type: "home",
+                        patternKey: "kitchen_hot_zone",
+                        scenarioName: "Kitchen Heat & Fragile Item Safety",
+                        om1Topic: "om1-sim/home-vel",
+                        fabricRole: "home-service",
+                        axisGuard: "joint-proximity-guard",
+                        robopayState: "paid-endpoint-ok"
+                    }
+                ],
+                trustLabel: "Trust Score",
+                trustActive: (min) => `Task assignment active (Min: ${min} pts). -1 pt per violation while steering.`,
+                trustWarn: (score, min) => `Warning: Score dropped (${score}/100). Assignment stops below ${min}.`,
+                trustLocked: (score, min) => `Trust score fell below ${min} (${score}). No tasks assigned!`,
+                trustNeedAccess: "Save consent and start a test session via Pi Sign-In.",
+                consoleTitle: (bot) => `Live Console: ${bot}`,
+                driveInstruction: "Steer with <b>W, A, S, D</b> or <b>Arrow Keys (▲ ▼ ◀ ▶)</b> or buttons (press & hold) into the green <b>TARGET ZONE</b>.",
+                callInstruction: "Review customer request and choose correct operator verification action.",
+                completeBtn: "✓ Complete Task & Claim π Reward",
+                partiesTitle: "Parties & Verification",
+                senderLabel: "SENDER / SERVICE OWNER",
+                receiverLabel: "RECEIVER / CUSTOMER",
+                operatorLabel: "OPERATOR",
+                verifiedBadge: "Pi Verify ✓",
+                operatorPendingHandle: "Pi Sign-In",
+                operatorPendingBadge: "Pi Sign-In",
+                operatorVerifiedBadge: "Pi Sign-In ✓",
+                incidentBtn: "! Log Incident (Tag Parties)",
+                balanceLabel: "Earned Pi Balance",
+                rewardAccountPending: "Account: Pi Sign-In",
+                rewardAccountActive: (u, isTest) => isTest ? `Test Account: @${u}` : `Reward Account: @${u}`,
+                logsTitle: "Telemetry & Protocol Logs",
+                aiLearnTitle: "🧠 AI Learning Loop",
+                learnStatus: (count) => `AI has learned ${count} scenarios from penalty-free completed tasks.`,
+                activeScenarioIdle: "Active Scenario: Idle",
+                activeScenarioRunning: (name, learned) => `Active Scenario: ${name} (${learned ? "AI Learned - Auto Solve" : "Unlearned - Intervention Needed"})`,
+                testScenarioBtn: "🧪 Test Learned Scenario",
+                clearMemoryBtn: "🔄 Reset Learned Memory",
+                resetTestBtn: "🧪 Reset Test Score/Balance",
+                bridgeApplyBtn: "Connect",
+                callSessionTitle: "📞 Live Call Session: #204",
+                callSessionStatus: "Status: Operator Intervention",
+                callCustLabel: "Customer Request:",
+                callCustText: "\"An incorrect shipping fee was charged to my account; I want verified refund and address update!\"",
+                callAiLabel: "AI Status:",
+                callAiTextDefault: "Operator verification required due to unverified transaction risk.",
+                callBtnVerify: "✓ Verify ID/Address & Resolve",
+                callBtnTransfer: "↗ Escalate to Department",
+                callBtnWrong: "✕ Unverified Info (-1 Penalty)",
+                callBtnEarly: "✕ Close Early (-1 Penalty)",
+                consentModalTitle: "📄 Pioneer Teleoperation & Data Consent Form",
+                consentModalBody: `
+                    <p><b>1. Test & Operation Consent:</b> Check and save this consent form to run OM1, Fabric, AXIS-OS, and RoboPay teleoperation simulation and scenario tests.</p>
+                    <p><b>2. Pi Sign-In Test Mode:</b> If Pi Browser/SDK is not installed, a browser test session (@test_pioneer) starts automatically and rewards credit to test balance.</p>
+                    <p><b>3. Trust & Learning:</b> Starting score is 100/100. Violations deduct 1 point; assignment stops below 80; penalty-free completed tasks are saved to AI memory.</p>
+                `,
+                consentCheckboxLabel: "I have read and accept the consent terms for testing/operation.",
+                consentCancelBtn: "Close",
+                consentAcceptBtn: "Save Consent",
+                logInit: "[System] PiTeleOps (OM1 · Fabric · AXIS-OS · RoboPay) ready in browser test mode.",
+                logConsentSaved: "[Consent] Pioneer teleoperation consent form approved.",
+                logTestSignIn: (u) => `[Pi Sign-In] Pi SDK not installed; browser test account @${u} enabled.`,
+                logDispatch: (botId, op) => `[FABRIC+ROBOSPAY] Assigned ${botId} to @${op} safely (AXIS-OS Guard active).`,
+                logPenalty: (reason, op, score) => `[PENALTY] -1 Pt (${reason}) | Operator: ${op} | Score: ${score}/100`,
+                logLearn: (patternKey) => `[AI LEARNED] Scenario (${patternKey}) learned from a penalty-free completed task!`,
+                logNotLearnedPenalty: (patternKey) => `[NOT LEARNED] Scenario (${patternKey}) was not learned because a penalty occurred during the task.`,
+                logAutoSolve: (patternKey) => `[AUTO SOLVED] AI resolved (${patternKey}) automatically without operator penalty!`,
+                logScenarioActivated: (name) => `[SCENARIO ACTIVE] Test scenario "${name}" activated in simulation.`,
+                logTestReset: "[TEST RESET] Trust score reset to 100/100 and balance reset to 0.0000000 π.",
+                logBridgeSet: (url) => url ? `[BRIDGE] External bridge URL configured: ${url}` : "[BRIDGE] Switched back to local simulation mode.",
+                logBridgeHealthOk: (url, evCount) => `[BRIDGE OK] Connected to ${url} (Server events: ${evCount}).`,
+                logBridgeAck: (eventId, trust, pi) => `[BRIDGE ACK #${eventId}] AXIS-OS verified | Server Score: ${trust} | Balance: ${pi} π`,
+                alertConsentRequired: "Please open Consent, check the box, and click Save Consent first.",
+                alertConsentCheckboxMissing: "You must check the consent checkbox to proceed.",
+                alertTaskSuccess: (amt, op, learnedNow) => `Success! +${amt} π reward credited to @${op}.${learnedNow ? "\n(Learned by AI because no penalty occurred!)" : ""}`,
+                alertNoRewardOutside: "Robot is not inside the TARGET ZONE yet!",
+                alertIncidentLogged: (name, op) => `Incident logged!\nRobot: ${name}\nOperator: ${op}`,
+                alertTestAutoSolved: (name) => `[SCENARIO ACTIVE & AUTO SOLVED] "${name}" activated and resolved automatically by AI!`,
+                alertTestNeedsIntervention: (name) => `[SCENARIO ACTIVE] "${name}" is now active! Complete it without penalties so AI learns it.`,
+                alertMemoryCleared: "All learned AI patterns have been reset.",
+                reasonObstacle: "Fixed obstacle or shopfront collision",
+                reasonRedLight: "Entering road while vehicle light is RED",
+                reasonCarHit: "Collision with moving vehicle",
+                reasonPedHit: "Colliding with pedestrian while steering",
+                reasonPedRedLight: "Entering crosswalk while pedestrian light is RED",
+                reasonWindZone: "Entering turbulence/wind corridor",
+                reasonStormZone: "Entering storm/altitude hazard zone",
+                reasonAirHazard: "Colliding with moving air hazard while steering",
+                reasonHomeHot: "Entering kitchen heat zone",
+                reasonHomeFragile: "Colliding with fragile items",
+                reasonCallWrong: "Providing unverified information",
+                reasonCallEarly: "Closing call early",
+                lightRed: "RED",
+                lightGreen: "GREEN",
+                overlayGround: (carLight, pedLight) => `Vehicle Light: ${carLight} | Ped Light: ${pedLight}`,
+                overlayAir: "Avoid turbulence, storm zones, and moving air hazards",
+                overlayHome: "Avoid kitchen heat zone and fragile items while reaching target zone",
+                hintLocked: "For testing: Save consent and sign in with Pi Sign-In.",
+                hintTarget: "Ready: Robot is in the TARGET ZONE! Click the button to credit your reward.",
+                hintMoving: "Watch sidewalks, shopfronts, lights, cars, pedestrians, and obstacles.",
+                hintCall: "Status: Call session active. Select the right action and complete the task."
+            }
+        };
+
+        let lang = "tr";
+        const t = () => i18n[lang];
+
+        let currentUser = null;
+        let isTestSession = false;
+        let consentAccepted = false;
+        let totalPiEarned = 0;
+        let selectedBotIndex = 0;
+        const botRewards = [0.0000002, 0.0000003, 0.0000004, 0.0000005];
+        let moveCount = 0;
+
+        let trustScore = 100;
+        const MIN_TRUST_SCORE = 80;
+        let taskAssigned = true;
+        let holdInterval = null;
+        let penaltyCooldown = 0;
+        let isActivelySteering = false;
+        let steerPulseTimer = 0;
+
+        let learnedPatterns = {};
+        try {
+            learnedPatterns = JSON.parse(localStorage.getItem('pi_learned_patterns') || '{}');
+        } catch (_) {
+            learnedPatterns = {};
+        }
+
+        let hadViolationInTask = false;
+        let activeTestScenarioKey = null;
+        let forcedRedLightTicks = 0;
+        let activeLegalTab = "privacy";
+
+        window.PITELEOPS_BRIDGE_URL = "";
+
+        const externalBridge = {
+            lastEnvelope: null,
+            lastAck: null,
+            mode: "local-sim",
+            axisGuardCheck(dx, dy, x, y, w, h) {
+                const finite = Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(x) && Number.isFinite(y);
+                const inBounds = x >= 0 && x <= w && y >= 0 && y <= h;
+                return Boolean(finite && inBounds);
+            },
+            buildActionEnvelope(bot, actionType, payload = {}) {
+                const safeBot = bot || t().bots[0];
+                const env = {
+                    protocol: "piteleops-bridge-v1",
+                    timestamp: new Date().toISOString(),
+                    om1: { hal: "OM1", topic: safeBot.om1Topic || "om1/action" },
+                    fabric: { marketplace: "Fabric", role: safeBot.fabricRole || "agent-task" },
+                    axisOs: { guard: safeBot.axisGuard || "SafetyGuard", passed: true },
+                    robopay: { execution: "RoboPay", state: safeBot.robopayState || "tunnel-ok" },
+                    action: actionType,
+                    payload
+                };
+                this.lastEnvelope = env;
+                this.renderPayloadView();
+                return env;
+            },
+            renderPayloadView() {
+                const viewEl = document.getElementById('bridge-payload-view');
+                if (!viewEl) return;
+                const combined = {
+                    envelope: this.lastEnvelope || {},
+                    serverAck: this.lastAck
+                };
+                viewEl.innerText = JSON.stringify(combined);
+            },
+            setBridgeMode(modeLabel) {
+                this.mode = modeLabel;
+                const el = document.getElementById('bridge-mode-label');
+                if (el) el.innerText = `Bridge: ${modeLabel}`;
+            },
+            async pingHealth(bridgeUrl) {
+                if (!bridgeUrl) return false;
+                try {
+                    const healthUrl = bridgeUrl.replace(/\/bridge\/?$/, "/health");
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 900);
+                    const res = await fetch(healthUrl, { signal: controller.signal });
+                    clearTimeout(timer);
+                    if (!res.ok) return false;
+                    const data = await res.json();
+                    this.setBridgeMode("remote-bridge");
+                    addLog(t().logBridgeHealthOk(bridgeUrl, data.events_received ?? 0));
+                    return true;
+                } catch (_) {
+                    this.setBridgeMode("local-fallback");
+                    return false;
+                }
+            },
+            async emitTelemetry(envelope) {
+                if (!window.PITELEOPS_BRIDGE_URL) {
+                    this.setBridgeMode("local-sim");
+                    return { ok: true, mode: "local-sim" };
+                }
+                try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 900);
+                    const res = await fetch(window.PITELEOPS_BRIDGE_URL, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(envelope),
+                        signal: controller.signal
+                    });
+                    clearTimeout(timer);
+                    if (!res.ok) {
+                        this.setBridgeMode("local-fallback");
+                        return { ok: false, mode: "local-fallback" };
+                    }
+                    const ack = await res.json();
+                    this.lastAck = ack;
+                    this.setBridgeMode("remote-bridge");
+                    this.renderPayloadView();
+                    if (ack && ack.event_id && ["COMPLETE_TASK", "PENALTY", "INCIDENT"].includes(envelope.action)) {
+                        addLog(t().logBridgeAck(ack.event_id, ack.server_trust_score ?? trustScore, ack.server_pi_balance ?? totalPiEarned.toFixed(7)));
+                    }
+                    return { ok: true, mode: "remote-bridge", ack };
+                } catch (_) {
+                    this.setBridgeMode("local-fallback");
+                    return { ok: true, mode: "local-fallback" };
+                }
+            }
+        };
+
+        async function applyBridgeUrl() {
+            const inputEl = document.getElementById('bridge-url-input');
+            const val = (inputEl && inputEl.value ? inputEl.value : "").trim();
+            window.PITELEOPS_BRIDGE_URL = val;
+            addLog(t().logBridgeSet(val));
+            if (!val) {
+                externalBridge.lastAck = null;
+                externalBridge.setBridgeMode("local-sim");
+                externalBridge.renderPayloadView();
+                return;
+            }
+            const healthy = await externalBridge.pingHealth(val);
+            if (healthy && externalBridge.lastEnvelope) {
+                await externalBridge.emitTelemetry(externalBridge.lastEnvelope);
+            }
+        }
+
+        const canvas = document.getElementById('canvas-sim');
+        const ctx = canvas.getContext('2d');
+        const WORLD_W = 520;
+        const WORLD_H = 280;
+
+        const START_X = 54;
+        const START_Y = 54;
+        let botX = START_X;
+        let botY = START_Y;
+        const botRadius = 11;
+
+        const roadRect = { x: 112, y: 94, w: 268, h: 112 };
+        const crosswalkRect = { x: 226, y: 94, w: 56, h: 112 };
+        const sidewalkLeft = { x: 14, y: 14, w: 98, h: 252 };
+        const sidewalkTop = { x: 112, y: 14, w: 274, h: 80 };
+        const targetZone = { x: 394, y: 182, w: 112, h: 84 };
+
+        const shops = [
+            { x: 124, y: 20, w: 62, h: 30, kind: 'kiosk', color: '#f59e0b' },
+            { x: 198, y: 20, w: 68, h: 30, kind: 'cafe', color: '#10b981' },
+            { x: 278, y: 20, w: 72, h: 30, kind: 'market', color: '#3b82f6' },
+            { x: 124, y: 222, w: 74, h: 32, kind: 'kiosk', color: '#f59e0b' }
+        ];
+
+        const groundObstacles = [
+            { x: 315, y: 218, w: 52, h: 30 }
+        ];
+
+        const cars = [
+            { x: 120, y: 110, w: 42, h: 20, speed: 0.65, dir: 1, color: '#38bdf8' },
+            { x: 326, y: 168, w: 42, h: 20, speed: 0.6, dir: -1, color: '#f97316' }
+        ];
+
+        const pedestrians = [
+            { x: 42, y: 80, r: 6.5, vx: 0.28, vy: 0.22, zone: 'sidewalk', minX: 24, maxX: 96, minY: 64, maxY: 244 },
+            { x: 84, y: 214, r: 6.5, vx: -0.25, vy: -0.25, zone: 'sidewalk', minX: 24, maxX: 96, minY: 64, maxY: 244 },
+            { x: 236, y: 108, r: 6.5, vx: 0, vy: 0.34, zone: 'crosswalk', minY: 102, maxY: 146 }
+        ];
+
+        const windZone = { x: 140, y: 40, w: 112, h: 80 };
+        const stormZone = { x: 266, y: 118, w: 112, h: 86 };
+        const airHazards = [
+            { x: 205, y: 164, r: 15, vx: 0.45, vy: -0.28 },
+            { x: 345, y: 64, r: 14, vx: -0.42, vy: 0.32 }
+        ];
+
+        const kitchenHotZone = { x: 130, y: 22, w: 112, h: 74 };
+        const fragileItemZone = { x: 306, y: 104, w: 68, h: 64 };
+
+        let simTick = 0;
+
+        function hasVerifiedOperator() {
+            return Boolean(currentUser && currentUser.username);
+        }
+
+        function ensureMandatoryAccess(showAlert = true) {
+            if (!consentAccepted) {
+                if (showAlert) alert(t().alertConsentRequired);
+                openConsentModal();
+                return false;
+            }
+            if (!hasVerifiedOperator()) {
+                currentUser = { username: "test_pioneer" };
+                isTestSession = true;
+                addLog(t().logTestSignIn(currentUser.username));
+                applyStaticTranslations();
+            }
+            return true;
+        }
+
+        function getActiveBot() {
+            return t().bots[selectedBotIndex] || t().bots[0];
+        }
+
+        function getOperatorLabel() {
+            return hasVerifiedOperator() ? `@${currentUser.username}` : t().operatorPendingHandle;
+        }
+
+        function syncOperationLocks() {
+            const accessReady = consentAccepted && hasVerifiedOperator() && taskAssigned;
+            const actionReady = consentAccepted && hasVerifiedOperator();
+
+            document.querySelectorAll('.btn-ctrl').forEach(btn => {
+                btn.disabled = !accessReady;
+            });
+            document.querySelectorAll('.btn-call-act').forEach(btn => {
+                btn.disabled = !accessReady;
+            });
+            document.getElementById('complete-btn').disabled = !actionReady;
+            document.getElementById('incident-btn').disabled = !actionReady;
+            document.getElementById('btn-test-scenario').disabled = !actionReady;
+            document.getElementById('btn-clear-memory').disabled = !actionReady;
+            document.getElementById('btn-reset-test').disabled = !actionReady;
+        }
+
+        function getTrafficLights() {
+            if (forcedRedLightTicks > 0) {
+                return { vehicleGreen: false, pedGreen: true };
+            }
+            const phase = simTick % 720;
+            const vehicleGreen = phase < 280;
+            return {
+                vehicleGreen,
+                pedGreen: !vehicleGreen
+            };
+        }
+
+        function saveLearnedMemory() {
+            try {
+                localStorage.setItem('pi_learned_patterns', JSON.stringify(learnedPatterns));
+            } catch (_) {}
+            updateLearnUI();
+            updateBotCardsBadges();
+        }
+
+        function updateBotCardsBadges() {
+            t().bots.forEach((b, idx) => {
+                const badgeEl = document.getElementById(`bot${idx}-alert`);
+                if (!badgeEl) return;
+                if (learnedPatterns[b.patternKey]) {
+                    badgeEl.innerText = t().learnedBadge;
+                    badgeEl.className = "badge-learned";
+                } else {
+                    badgeEl.innerText = b.alert;
+                    badgeEl.className = "badge-alert";
+                }
+            });
+        }
+
+        function updateProtocolStrip() {
+            const bot = getActiveBot();
+            document.getElementById('proto-om1').innerHTML = `<b>OM1:</b> ${bot.om1Topic}`;
+            document.getElementById('proto-fabric').innerHTML = `<b>FABRIC:</b> ${bot.fabricRole}`;
+            document.getElementById('proto-axis').innerHTML = `<b>AXIS-OS:</b> ${bot.axisGuard}`;
+            document.getElementById('proto-robopay').innerHTML = `<b>ROBOSPAY:</b> ${bot.robopayState}`;
+            externalBridge.buildActionEnvelope(bot, "SYNC_STATE", {
+                operator: hasVerifiedOperator() ? currentUser.username : "pending",
+                trustScore,
+                x: botX,
+                y: botY
+            });
+        }
+
+        function updateLearnUI() {
+            const count = Object.keys(learnedPatterns).length;
+            const activeBot = getActiveBot();
+            const isLearned = !!learnedPatterns[activeBot.patternKey];
+
+            document.getElementById('ai-learn-title').innerText = t().aiLearnTitle;
+            document.getElementById('ai-learn-status').innerText = t().learnStatus(count);
+            document.getElementById('btn-test-scenario').innerText = t().testScenarioBtn;
+            document.getElementById('btn-clear-memory').innerText = t().clearMemoryBtn;
+            document.getElementById('btn-reset-test').innerText = t().resetTestBtn;
+            document.getElementById('bridge-apply-btn').innerText = t().bridgeApplyBtn;
+
+            const bannerEl = document.getElementById('active-scenario-banner');
+            if (activeTestScenarioKey) {
+                bannerEl.innerText = t().activeScenarioRunning(activeBot.scenarioName, isLearned);
+            } else {
+                bannerEl.innerText = t().activeScenarioIdle;
+            }
+        }
+
+        function clearLearnedMemory() {
+            if (!ensureMandatoryAccess(true)) return;
+            learnedPatterns = {};
+            activeTestScenarioKey = null;
+            saveLearnedMemory();
+            addLog("[HAFIZA SIFIRLANDI] Öğrenilen tüm AI desenleri temizlendi.");
+            alert(t().alertMemoryCleared);
+        }
+
+        async function resetTestSession() {
+            if (!ensureMandatoryAccess(true)) return;
+            stopHoldDrive();
+            trustScore = 100;
+            totalPiEarned = 0;
+            hadViolationInTask = false;
+            activeTestScenarioKey = null;
+            forcedRedLightTicks = 0;
+            botX = START_X;
+            botY = START_Y;
+            externalBridge.lastAck = null;
+            externalBridge.renderPayloadView();
+            document.getElementById('pi-balance').innerText = "0.0000000 π";
+            document.getElementById('call-ai-text').innerText = t().callAiTextDefault;
+            updateTrustUI();
+            updateLearnUI();
+            addLog(t().logTestReset);
+
+            if (window.PITELEOPS_BRIDGE_URL) {
+                try {
+                    const resetUrl = window.PITELEOPS_BRIDGE_URL.replace(/\/bridge\/?$/, "/reset");
+                    await fetch(resetUrl, { method: "POST" });
+                } catch (_) {}
+            }
+        }
+
+        function penalizeRuleViolation(reason, patternKey) {
+            if (patternKey && learnedPatterns[patternKey]) {
+                addLog(t().logAutoSolve(patternKey));
+                return;
+            }
+            if (penaltyCooldown > 0) return;
+            penaltyCooldown = 45;
+            hadViolationInTask = true;
+            trustScore = Math.max(0, trustScore - 1);
+            addLog(t().logPenalty(reason, getOperatorLabel(), trustScore));
+            updateTrustUI();
+
+            const activeBot = getActiveBot();
+            externalBridge.emitTelemetry(externalBridge.buildActionEnvelope(activeBot, "PENALTY", {
+                reason,
+                patternKey: patternKey || null,
+                operator: hasVerifiedOperator() ? currentUser.username : "test_pioneer",
+                trustScore
+            }));
+        }
+
+        function updateTrustUI() {
+            const scoreEl = document.getElementById('trust-score-val');
+            const statusEl = document.getElementById('trust-status-text');
+            const cardEl = document.getElementById('trust-card');
+            const queueBadge = document.getElementById('queue-badge');
+
+            scoreEl.innerText = `${trustScore} / 100`;
+            scoreEl.classList.remove('warn', 'danger');
+            cardEl.classList.remove('low');
+
+            if (trustScore < MIN_TRUST_SCORE) {
+                taskAssigned = false;
+                stopHoldDrive();
+                scoreEl.classList.add('danger');
+                cardEl.classList.add('low');
+                statusEl.innerText = t().trustLocked(trustScore, MIN_TRUST_SCORE);
+                queueBadge.innerText = t().assignmentOff;
+            } else {
+                taskAssigned = true;
+                if (!consentAccepted || !hasVerifiedOperator()) {
+                    statusEl.innerText = t().trustNeedAccess;
+                    queueBadge.innerText = t().authLockedShort;
+                } else {
+                    statusEl.innerText = trustScore < 90 ? t().trustWarn(trustScore, MIN_TRUST_SCORE) : t().trustActive(MIN_TRUST_SCORE);
+                    queueBadge.innerText = t().liveTasks;
+                }
+            }
+            syncOperationLocks();
+        }
+
+        function overlapsRect(cx, cy, r, rect) {
+            const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+            const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+            const dx = cx - closestX;
+            const dy = cy - closestY;
+            return (dx * dx + dy * dy) < (r * r);
+        }
+
+        function circlesOverlap(x1, y1, r1, x2, y2, r2) {
+            const dx = x1 - x2;
+            const dy = y1 - y2;
+            const sumR = r1 + r2;
+            return (dx * dx + dy * dy) < (sumR * sumR);
+        }
+
+        function isBotInTargetZone() {
+            return (
+                botX >= targetZone.x + 8 &&
+                botX <= targetZone.x + targetZone.w - 8 &&
+                botY >= targetZone.y + 8 &&
+                botY <= targetZone.y + targetZone.h - 8
+            );
+        }
+
+        function stepSimulationEntities() {
+            simTick += 1;
+            if (penaltyCooldown > 0) penaltyCooldown -= 1;
+            if (forcedRedLightTicks > 0) forcedRedLightTicks -= 1;
+            if (steerPulseTimer > 0) {
+                steerPulseTimer -= 1;
+            } else if (!holdInterval) {
+                isActivelySteering = false;
+            }
+
+            const activeBot = getActiveBot();
+            const lights = getTrafficLights();
+            const canDrive = consentAccepted && hasVerifiedOperator() && taskAssigned;
+
+            if (activeBot.type === 'ground') {
+                cars.forEach(car => {
+                    const nextX = car.x + car.speed * car.dir;
+                    if (car.dir === 1) {
+                        const stopLineX = crosswalkRect.x - car.w - 4;
+                        if (lights.vehicleGreen || (car.x + car.w <= crosswalkRect.x - 4 && nextX + car.w <= stopLineX) || car.x >= crosswalkRect.x + crosswalkRect.w + 4) {
+                            car.x = nextX;
+                        }
+                        if (car.x > roadRect.x + roadRect.w - car.w - 4) car.x = roadRect.x + 6;
+                    } else {
+                        const stopLineX = crosswalkRect.x + crosswalkRect.w + 4;
+                        if (lights.vehicleGreen || (car.x >= crosswalkRect.x + crosswalkRect.w + 4 && nextX >= stopLineX) || car.x + car.w <= crosswalkRect.x - 4) {
+                            car.x = nextX;
+                        }
+                        if (car.x < roadRect.x + 6) car.x = roadRect.x + roadRect.w - car.w - 4;
+                    }
+                });
+
+                pedestrians.forEach(ped => {
+                    if (ped.zone === 'sidewalk') {
+                        ped.x += ped.vx;
+                        ped.y += ped.vy;
+                        if (ped.x < ped.minX || ped.x > ped.maxX) ped.vx *= -1;
+                        if (ped.y < ped.minY || ped.y > ped.maxY) ped.vy *= -1;
+                    } else if (ped.zone === 'crosswalk' && lights.pedGreen) {
+                        ped.y += ped.vy;
+                        if (ped.y < ped.minY || ped.y > ped.maxY) ped.vy *= -1;
+                    }
+                });
+
+                if (canDrive && isActivelySteering) {
+                    const onCrosswalk = overlapsRect(botX, botY, botRadius, crosswalkRect);
+                    const onRoadOutsideCrosswalk = !onCrosswalk && overlapsRect(botX, botY, botRadius, roadRect);
+
+                    if (onRoadOutsideCrosswalk && !lights.vehicleGreen) {
+                        penalizeRuleViolation(t().reasonRedLight, "red_light_ground");
+                    }
+                    if (onCrosswalk && !lights.pedGreen) {
+                        penalizeRuleViolation(t().reasonPedRedLight, "ped_red_light");
+                    }
+                    for (const car of cars) {
+                        if (overlapsRect(botX, botY, botRadius, car)) {
+                            penalizeRuleViolation(t().reasonCarHit, "car_collision");
+                            break;
+                        }
+                    }
+                    for (const ped of pedestrians) {
+                        if (circlesOverlap(botX, botY, botRadius + 2, ped.x, ped.y, ped.r)) {
+                            penalizeRuleViolation(t().reasonPedHit, "ped_collision");
+                            break;
+                        }
+                    }
+                }
+            } else if (activeBot.type === 'air') {
+                airHazards.forEach(hz => {
+                    hz.x += hz.vx;
+                    hz.y += hz.vy;
+                    if (hz.x < 120 || hz.x > WORLD_W - 25) hz.vx *= -1;
+                    if (hz.y < 25 || hz.y > WORLD_H - 25) hz.vy *= -1;
+                });
+
+                if (canDrive && isActivelySteering) {
+                    if (overlapsRect(botX, botY, botRadius, stormZone)) {
+                        penalizeRuleViolation(t().reasonStormZone, "air_storm_zone");
+                    } else if (overlapsRect(botX, botY, botRadius, windZone)) {
+                        penalizeRuleViolation(t().reasonWindZone, "air_wind_zone");
+                    }
+                    for (const hz of airHazards) {
+                        if (circlesOverlap(botX, botY, botRadius, hz.x, hz.y, hz.r)) {
+                            penalizeRuleViolation(t().reasonAirHazard, "air_hazard_hit");
+                            break;
+                        }
+                    }
+                }
+            } else if (activeBot.type === 'home') {
+                if (canDrive && isActivelySteering) {
+                    if (overlapsRect(botX, botY, botRadius, kitchenHotZone)) {
+                        penalizeRuleViolation(t().reasonHomeHot, "kitchen_hot_zone");
+                    } else if (overlapsRect(botX, botY, botRadius, fragileItemZone)) {
+                        penalizeRuleViolation(t().reasonHomeFragile, "fragile_item_hit");
+                    }
+                }
+            }
+        }
+
+        function updateZoneStatus() {
+            const activeBot = getActiveBot();
+            const hint = document.getElementById('zone-hint');
+            const overlay = document.getElementById('sensor-overlay');
+            const lights = getTrafficLights();
+
+            if (!consentAccepted || !hasVerifiedOperator()) {
+                hint.innerText = t().hintLocked;
+                hint.style.color = "#fca5a5";
+                overlay.innerText = t().authLockedShort;
+                return;
+            }
+
+            if (activeBot.type === 'call') {
+                hint.innerText = t().hintCall;
+                hint.style.color = "var(--text-muted)";
+                return;
+            }
+
+            const inTarget = isBotInTargetZone();
+            if (inTarget) {
+                hint.innerText = t().hintTarget;
+                hint.style.color = "var(--success)";
+                overlay.innerText = t().hintTarget;
+            } else {
+                hint.innerText = t().hintMoving;
+                hint.style.color = "var(--text-muted)";
+                if (activeBot.type === 'ground') {
+                    const carL = lights.vehicleGreen ? t().lightGreen : t().lightRed;
+                    const pedL = lights.pedGreen ? t().lightGreen : t().lightRed;
+                    overlay.innerText = t().overlayGround(carL, pedL);
+                } else if (activeBot.type === 'air') {
+                    overlay.innerText = t().overlayAir;
+                } else {
+                    overlay.innerText = t().overlayHome;
+                }
+            }
+        }
+
+        function drawGroundScene() {
+            const lights = getTrafficLights();
+
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(sidewalkLeft.x, sidewalkLeft.y, sidewalkLeft.w, sidewalkLeft.h);
+            ctx.fillRect(sidewalkTop.x, sidewalkTop.y, sidewalkTop.w, sidewalkTop.h);
+
+            ctx.fillStyle = '#111827';
+            ctx.fillRect(roadRect.x, roadRect.y, roadRect.w, roadRect.h);
+            ctx.strokeStyle = '#374151';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(roadRect.x, roadRect.y, roadRect.w, roadRect.h);
+
+            ctx.fillStyle = 'rgba(243, 244, 246, 0.16)';
+            ctx.fillRect(crosswalkRect.x, crosswalkRect.y, crosswalkRect.w, crosswalkRect.h);
+            ctx.fillStyle = '#e5e7eb';
+            for (let y = crosswalkRect.y + 8; y < crosswalkRect.y + crosswalkRect.h - 6; y += 15) {
+                ctx.fillRect(crosswalkRect.x + 8, y, crosswalkRect.w - 16, 6);
+            }
+
+            shops.forEach(shop => {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+                ctx.strokeStyle = shop.color;
+                ctx.lineWidth = 1.5;
+                ctx.fillRect(shop.x, shop.y, shop.w, shop.h);
+                ctx.strokeRect(shop.x, shop.y, shop.w, shop.h);
+                ctx.fillStyle = shop.color;
+                ctx.fillRect(shop.x, shop.y, shop.w, 6);
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = 'bold 8px sans-serif';
+                ctx.fillText(shop.kind.toUpperCase(), shop.x + 7, shop.y + 20);
+            });
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(394, 14, 112, 54);
+            ctx.strokeStyle = '#334155';
+            ctx.strokeRect(394, 14, 112, 54);
+
+            ctx.fillStyle = lights.vehicleGreen ? '#10b981' : '#ef4444';
+            ctx.beginPath();
+            ctx.arc(410, 31, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f3f4f6';
+            ctx.font = 'bold 8.5px sans-serif';
+            ctx.fillText(`CAR: ${lights.vehicleGreen ? t().lightGreen : t().lightRed}`, 422, 34);
+
+            ctx.fillStyle = lights.pedGreen ? '#10b981' : '#ef4444';
+            ctx.beginPath();
+            ctx.arc(410, 52, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f3f4f6';
+            ctx.fillText(`PED: ${lights.pedGreen ? t().lightGreen : t().lightRed}`, 422, 55);
+
+            groundObstacles.forEach(obs => {
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 1.5;
+                ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+                ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 8px sans-serif';
+                ctx.fillText(lang === 'tr' ? "ENGEL" : "BLOCK", obs.x + 8, obs.y + 18);
+            });
+
+            cars.forEach(car => {
+                ctx.fillStyle = car.color;
+                ctx.fillRect(car.x, car.y, car.w, car.h);
+                ctx.fillStyle = '#000';
+                ctx.font = 'bold 8px sans-serif';
+                ctx.fillText(lang === 'tr' ? "ARAÇ" : "CAR", car.x + 8, car.y + 13);
+            });
+
+            pedestrians.forEach(ped => {
+                ctx.fillStyle = '#c084fc';
+                ctx.beginPath();
+                ctx.arc(ped.x, ped.y, ped.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawAirScene() {
+            ctx.fillStyle = 'rgba(234, 179, 8, 0.16)';
+            ctx.strokeStyle = '#eab308';
+            ctx.fillRect(windZone.x, windZone.y, windZone.w, windZone.h);
+            ctx.strokeRect(windZone.x, windZone.y, windZone.w, windZone.h);
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.fillText(lang === 'tr' ? "TÜRBÜLANS" : "TURBULENCE", windZone.x + 12, windZone.y + 18);
+
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+            ctx.strokeStyle = '#ef4444';
+            ctx.fillRect(stormZone.x, stormZone.y, stormZone.w, stormZone.h);
+            ctx.strokeRect(stormZone.x, stormZone.y, stormZone.w, stormZone.h);
+            ctx.fillStyle = '#fca5a5';
+            ctx.fillText(lang === 'tr' ? "FIRTINA RİSKİ" : "STORM ZONE", stormZone.x + 14, stormZone.y + 20);
+
+            airHazards.forEach(hz => {
+                ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
+                ctx.strokeStyle = '#fb923c';
+                ctx.beginPath();
+                ctx.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+        }
+
+        function drawHomeScene() {
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+            ctx.strokeStyle = '#ef4444';
+            ctx.fillRect(kitchenHotZone.x, kitchenHotZone.y, kitchenHotZone.w, kitchenHotZone.h);
+            ctx.strokeRect(kitchenHotZone.x, kitchenHotZone.y, kitchenHotZone.w, kitchenHotZone.h);
+            ctx.fillStyle = '#fca5a5';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.fillText(lang === 'tr' ? "MUTFAK SICAK" : "KITCHEN HEAT", kitchenHotZone.x + 10, kitchenHotZone.y + 18);
+
+            ctx.fillStyle = 'rgba(234, 179, 8, 0.25)';
+            ctx.strokeStyle = '#eab308';
+            ctx.fillRect(fragileItemZone.x, fragileItemZone.y, fragileItemZone.w, fragileItemZone.h);
+            ctx.strokeRect(fragileItemZone.x, fragileItemZone.y, fragileItemZone.w, fragileItemZone.h);
+            ctx.fillStyle = '#fde047';
+            ctx.fillText(lang === 'tr' ? "KIRILGAN" : "FRAGILE", fragileItemZone.x + 10, fragileItemZone.y + 18);
+        }
+
+        function drawSim() {
+            const activeBot = getActiveBot();
+            ctx.fillStyle = '#050811';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+            if (activeBot.type === 'call') {
+                updateZoneStatus();
+                return;
+            }
+
+            if (activeBot.type === 'ground') drawGroundScene();
+            else if (activeBot.type === 'air') drawAirScene();
+            else if (activeBot.type === 'home') drawHomeScene();
+
+            const inTarget = isBotInTargetZone();
+            ctx.fillStyle = inTarget ? 'rgba(16, 185, 129, 0.34)' : 'rgba(16, 185, 129, 0.15)';
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2;
+            ctx.fillRect(targetZone.x, targetZone.y, targetZone.w, targetZone.h);
+            ctx.strokeRect(targetZone.x, targetZone.y, targetZone.w, targetZone.h);
+            ctx.fillStyle = '#10b981';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.fillText(lang === 'tr' ? "HEDEF ALAN" : "TARGET ZONE", targetZone.x + 16, targetZone.y + targetZone.h / 2 + 3);
+
+            ctx.fillStyle = '#e2b714';
+            ctx.beginPath();
+            ctx.arc(botX, botY, botRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 8px sans-serif';
+            ctx.fillText(activeBot.type === 'air' ? "DRN" : "BOT", botX - 10, botY + 3);
+
+            updateZoneStatus();
+        }
+
+        function sendCmd(dirKey) {
+            if (!taskAssigned) return;
+            if (!ensureMandatoryAccess(true)) {
+                stopHoldDrive();
+                return;
+            }
+            const step = 11;
+            let nextX = botX;
+            let nextY = botY;
+            if (dirKey === 'UP') nextY = Math.max(botRadius + 10, botY - step);
+            if (dirKey === 'DOWN') nextY = Math.min(WORLD_H - botRadius - 10, botY + step);
+            if (dirKey === 'LEFT') nextX = Math.max(botRadius + 10, botX - step);
+            if (dirKey === 'RIGHT') nextX = Math.min(WORLD_W - botRadius - 10, botX + step);
+
+            if (!externalBridge.axisGuardCheck(nextX - botX, nextY - botY, nextX, nextY, WORLD_W, WORLD_H)) {
+                return;
+            }
+
+            botX = nextX;
+            botY = nextY;
+            isActivelySteering = true;
+            steerPulseTimer = 14;
+            moveCount += 1;
+
+            const activeBot = getActiveBot();
+            externalBridge.emitTelemetry(externalBridge.buildActionEnvelope(activeBot, "STEER", { dirKey, x: botX, y: botY }));
+
+            if (activeBot.type === 'ground') {
+                for (const shop of shops) {
+                    if (overlapsRect(botX, botY, botRadius, shop)) {
+                        penalizeRuleViolation(t().reasonObstacle, "ground_shop_obstacle");
+                        return;
+                    }
+                }
+                for (const obs of groundObstacles) {
+                    if (overlapsRect(botX, botY, botRadius, obs)) {
+                        penalizeRuleViolation(t().reasonObstacle, "ground_fixed_obstacle");
+                        return;
+                    }
+                }
+            }
+        }
+
+        function stopHoldDrive() {
+            if (holdInterval) {
+                clearInterval(holdInterval);
+                holdInterval = null;
+            }
+            isActivelySteering = false;
+            document.querySelectorAll('.btn-ctrl').forEach(b => b.classList.remove('pressed'));
+        }
+
+        function startHoldDrive(dirKey, btnEl) {
+            stopHoldDrive();
+            if (!taskAssigned) return;
+            if (!ensureMandatoryAccess(true)) return;
+            if (btnEl) btnEl.classList.add('pressed');
+            sendCmd(dirKey);
+            holdInterval = setInterval(() => {
+                if (!taskAssigned || !consentAccepted || !hasVerifiedOperator()) {
+                    stopHoldDrive();
+                    return;
+                }
+                sendCmd(dirKey);
+            }, 135);
+        }
+
+        document.querySelectorAll('.btn-ctrl[data-dir]').forEach(btn => {
+            const dirKey = btn.getAttribute('data-dir');
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                startHoldDrive(dirKey, btn);
+            });
+            btn.addEventListener('pointerup', stopHoldDrive);
+            btn.addEventListener('pointerleave', stopHoldDrive);
+            btn.addEventListener('pointercancel', stopHoldDrive);
+        });
+
+        window.addEventListener('pointerup', stopHoldDrive);
+        window.addEventListener('pointercancel', stopHoldDrive);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) stopHoldDrive();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+            const k = e.key;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
+                e.preventDefault();
+            }
+            if (k === 'w' || k === 'W' || k === 'ArrowUp') sendCmd('UP');
+            if (k === 's' || k === 'S' || k === 'ArrowDown') sendCmd('DOWN');
+            if (k === 'a' || k === 'A' || k === 'ArrowLeft') sendCmd('LEFT');
+            if (k === 'd' || k === 'D' || k === 'ArrowRight') sendCmd('RIGHT');
+        });
+
+        function handleCallAction(actionType) {
+            if (!ensureMandatoryAccess(true)) return;
+            if (actionType === 'VERIFY' || actionType === 'TRANSFER') {
+                completeTask();
+            } else if (actionType === 'WRONG_INFO') {
+                penalizeRuleViolation(t().reasonCallWrong, "call_verification_flow");
+            } else {
+                penalizeRuleViolation(t().reasonCallEarly, "call_verification_flow");
+            }
+        }
+
+        function completeTask() {
+            if (!ensureMandatoryAccess(true)) return;
+            const activeBot = getActiveBot();
+            if (activeBot.type !== 'call' && !isBotInTargetZone()) {
+                alert(t().alertNoRewardOutside);
+                return;
+            }
+
+            let learnedNow = false;
+            if (!hadViolationInTask) {
+                if (!learnedPatterns[activeBot.patternKey]) {
+                    learnedPatterns[activeBot.patternKey] = true;
+                    learnedNow = true;
+                    addLog(t().logLearn(activeBot.patternKey));
+                    saveLearnedMemory();
+                }
+            } else {
+                addLog(t().logNotLearnedPenalty(activeBot.patternKey));
+            }
+
+            const rewardVal = botRewards[selectedBotIndex] || 0.0000002;
+            totalPiEarned = Number((totalPiEarned + rewardVal).toFixed(7));
+            document.getElementById('pi-balance').innerText = totalPiEarned.toFixed(7) + " π";
+            externalBridge.emitTelemetry(externalBridge.buildActionEnvelope(activeBot, "COMPLETE_TASK", {
+                operator: currentUser.username,
+                reward: rewardVal,
+                patternKey: activeBot.patternKey,
+                learnedNow,
+                testSession: isTestSession
+            }));
+            addLog(`[REWARD @${currentUser.username}] +${rewardVal.toFixed(7)} π (${activeBot.id})`);
+            alert(t().alertTaskSuccess(rewardVal.toFixed(7), currentUser.username, learnedNow));
+
+            botX = START_X;
+            botY = START_Y;
+            moveCount = 0;
+            hadViolationInTask = false;
+            activeTestScenarioKey = null;
+            document.getElementById('call-ai-text').innerText = t().callAiTextDefault;
+            updateLearnUI();
+        }
+
+        function testLearnedScenario() {
+            if (!ensureMandatoryAccess(true)) return;
+            const activeBot = getActiveBot();
+            const pattern = activeBot.patternKey;
+            activeTestScenarioKey = pattern;
+            hadViolationInTask = false;
+
+            if (activeBot.type === 'ground') {
+                forcedRedLightTicks = 600;
+                botX = 92;
+                botY = 120;
+            } else if (activeBot.type === 'air') {
+                botX = 95;
+                botY = 90;
+            } else if (activeBot.type === 'home') {
+                botX = 95;
+                botY = 60;
+            } else if (activeBot.type === 'call') {
+                document.getElementById('call-ai-text').innerText = activeBot.scenarioName;
+            }
+
+            addLog(t().logScenarioActivated(activeBot.scenarioName));
+            externalBridge.emitTelemetry(externalBridge.buildActionEnvelope(activeBot, "TEST_SCENARIO", {
+                patternKey: pattern,
+                autoSolved: Boolean(learnedPatterns[pattern])
+            }));
+
+            if (learnedPatterns[pattern]) {
+                addLog(t().logAutoSolve(pattern));
+                if (activeBot.type !== 'call') {
+                    botX = targetZone.x + 36;
+                    botY = targetZone.y + 32;
+                }
+                updateLearnUI();
+                alert(t().alertTestAutoSolved(activeBot.scenarioName));
+            } else {
+                updateLearnUI();
+                alert(t().alertTestNeedsIntervention(activeBot.scenarioName));
+            }
+        }
+
+        function selectRobotByIndex(index, el) {
+            if (!taskAssigned) return;
+            stopHoldDrive();
+            const safeIdx = Number.isInteger(index) && index >= 0 && index < t().bots.length ? index : 0;
+            selectedBotIndex = safeIdx;
+            document.querySelectorAll('.robot-card').forEach(c => c.classList.remove('active'));
+            const activeCard = el || document.getElementById(`card-bot-${safeIdx}`);
+            if (activeCard) activeCard.classList.add('active');
+
+            const activeBot = getActiveBot();
+            botX = START_X;
+            botY = START_Y;
+            moveCount = 0;
+            hadViolationInTask = false;
+            activeTestScenarioKey = null;
+            document.getElementById('call-ai-text').innerText = t().callAiTextDefault;
+
+            document.getElementById('active-bot-title').innerText = t().consoleTitle(activeBot.name);
+            document.getElementById('sender-handle').innerText = activeBot.sender;
+            document.getElementById('receiver-handle').innerText = activeBot.receiver;
+
+            const isCall = activeBot.type === 'call';
+            document.getElementById('viewport-sim').style.display = isCall ? 'none' : 'flex';
+            document.getElementById('viewport-call').style.display = isCall ? 'flex' : 'none';
+            document.getElementById('movement-controls').style.display = isCall ? 'none' : 'grid';
+            document.getElementById('drive-instruction').innerHTML = isCall ? t().callInstruction : t().driveInstruction;
+
+            if (hasVerifiedOperator()) {
+                addLog(t().logDispatch(activeBot.id, currentUser.username));
+            }
+            updateProtocolStrip();
+            updateLearnUI();
+        }
+
+        function reportIncident() {
+            if (!ensureMandatoryAccess(true)) return;
+            const activeBot = getActiveBot();
+            addLog(`[INCIDENT] ${activeBot.id} | Pos: (${Math.round(botX)},${Math.round(botY)}) | Operator: ${getOperatorLabel()}`);
+            externalBridge.emitTelemetry(externalBridge.buildActionEnvelope(activeBot, "INCIDENT", {
+                x: Math.round(botX),
+                y: Math.round(botY),
+                operator: getOperatorLabel()
+            }));
+            alert(t().alertIncidentLogged(activeBot.name, getOperatorLabel()));
+        }
+
+        function addLog(msg) {
+            const consoleBox = document.getElementById('log-console');
+            if (!consoleBox) return;
+            consoleBox.innerHTML += `<div>> ${msg}</div>`;
+            consoleBox.scrollTop = consoleBox.scrollHeight;
+        }
+
+        function openConsentModal() {
+            document.getElementById('consent-checkbox').checked = consentAccepted;
+            document.getElementById('consent-modal').classList.add('open');
+        }
+
+        function closeConsentModal() {
+            document.getElementById('consent-modal').classList.remove('open');
+        }
+
+        function acceptConsent() {
+            const checked = document.getElementById('consent-checkbox').checked;
+            if (!checked) {
+                alert(t().alertConsentCheckboxMissing);
+                return;
+            }
+            consentAccepted = true;
+            if (!currentUser) {
+                currentUser = { username: "test_pioneer" };
+                isTestSession = true;
+                addLog(t().logTestSignIn(currentUser.username));
+            }
+            closeConsentModal();
+            addLog(t().logConsentSaved);
+            applyStaticTranslations();
+        }
+
+        function renderLegalTab() {
+            const isPrivacy = activeLegalTab === "privacy";
+            document.getElementById('tab-privacy-btn').classList.toggle('active', isPrivacy);
+            document.getElementById('tab-terms-btn').classList.toggle('active', !isPrivacy);
+            document.getElementById('legal-modal-body').innerHTML = isPrivacy ? t().privacyBody : t().termsBody;
+        }
+
+        function openLegalModal(tabName = "privacy") {
+            activeLegalTab = tabName === "terms" ? "terms" : "privacy";
+            renderLegalTab();
+            document.getElementById('legal-modal').classList.add('open');
+        }
+
+        function switchLegalTab(tabName) {
+            activeLegalTab = tabName === "terms" ? "terms" : "privacy";
+            renderLegalTab();
+        }
+
+        function closeLegalModal() {
+            document.getElementById('legal-modal').classList.remove('open');
+        }
+
+        function applyStaticTranslations() {
+            const activeBot = getActiveBot();
+            const b0 = t().bots[0];
+            const b1 = t().bots[1];
+            const b2 = t().bots[2];
+            const b3 = t().bots[3];
+
+            document.documentElement.lang = t().htmlLang;
+            document.getElementById('lang-toggle-btn').innerText = t().langBtn;
+            document.getElementById('legal-open-btn').innerText = t().legalBtn;
+            document.getElementById('edition-badge').innerText = t().editionBadge;
+
+            const consentBtn = document.getElementById('consent-open-btn');
+            if (consentAccepted) {
+                consentBtn.innerText = t().consentBtnSigned;
+                consentBtn.classList.add('signed');
+            } else {
+                consentBtn.innerText = t().consentBtnUnsigned;
+                consentBtn.classList.remove('signed');
+            }
+
+            document.getElementById('login-btn').innerText = t().loginBtn;
+            document.getElementById('queue-title').innerText = t().queueTitle;
+
+            document.getElementById('bot0-name').innerText = b0.name;
+            document.getElementById('bot0-meta').innerText = b0.meta;
+            document.getElementById('bot0-reward').innerText = b0.rewardText;
+
+            document.getElementById('bot1-name').innerText = b1.name;
+            document.getElementById('bot1-meta').innerText = b1.meta;
+            document.getElementById('bot1-reward').innerText = b1.rewardText;
+
+            document.getElementById('bot2-name').innerText = b2.name;
+            document.getElementById('bot2-meta').innerText = b2.meta;
+            document.getElementById('bot2-reward').innerText = b2.rewardText;
+
+            document.getElementById('bot3-name').innerText = b3.name;
+            document.getElementById('bot3-meta').innerText = b3.meta;
+            document.getElementById('bot3-reward').innerText = b3.rewardText;
+
+            document.getElementById('trust-label').innerText = t().trustLabel;
+            document.getElementById('active-bot-title').innerText = t().consoleTitle(activeBot.name);
+            document.getElementById('complete-btn').innerText = t().completeBtn;
+            document.getElementById('parties-title').innerText = t().partiesTitle;
+            document.getElementById('sender-label').innerText = t().senderLabel;
+            document.getElementById('receiver-label').innerText = t().receiverLabel;
+            document.getElementById('operator-label').innerText = t().operatorLabel;
+            document.getElementById('incident-btn').innerText = t().incidentBtn;
+            document.getElementById('balance-label').innerText = t().balanceLabel;
+            document.getElementById('logs-title').innerText = t().logsTitle;
+
+            document.getElementById('call-session-title').innerText = t().callSessionTitle;
+            document.getElementById('call-session-status').innerText = t().callSessionStatus;
+            document.getElementById('call-cust-label').innerText = t().callCustLabel;
+            document.getElementById('call-cust-text').innerText = t().callCustText;
+            document.getElementById('call-ai-label').innerText = t().callAiLabel;
+            if (!activeTestScenarioKey || activeBot.type !== 'call') {
+                document.getElementById('call-ai-text').innerText = t().callAiTextDefault;
+            }
+            document.getElementById('call-btn-verify').innerText = t().callBtnVerify;
+            document.getElementById('call-btn-transfer').innerText = t().callBtnTransfer;
+            document.getElementById('call-btn-wrong').innerText = t().callBtnWrong;
+            document.getElementById('call-btn-early').innerText = t().callBtnEarly;
+
+            document.getElementById('consent-modal-title').innerText = t().consentModalTitle;
+            document.getElementById('consent-modal-body').innerHTML = t().consentModalBody;
+            document.getElementById('consent-checkbox-label').innerText = t().consentCheckboxLabel;
+            document.getElementById('consent-cancel-btn').innerText = t().consentCancelBtn;
+            document.getElementById('consent-accept-btn').innerText = t().consentAcceptBtn;
+
+            document.getElementById('legal-modal-title').innerText = t().legalModalTitle;
+            document.getElementById('tab-privacy-btn').innerText = t().tabPrivacy;
+            document.getElementById('tab-terms-btn').innerText = t().tabTerms;
+            document.getElementById('legal-close-btn').innerText = t().legalCloseBtn;
+            renderLegalTab();
+
+            const opStatusEl = document.getElementById('op-status');
+            const opHandleEl = document.getElementById('operator-handle');
+            const opBadgeEl = document.getElementById('operator-verify-badge');
+            const rewardAccEl = document.getElementById('reward-account-label');
+
+            if (hasVerifiedOperator()) {
+                opStatusEl.innerText = t().signInVerified(currentUser.username, isTestSession);
+                opStatusEl.style.color = "var(--success)";
+                opHandleEl.innerText = `@${currentUser.username}`;
+                opBadgeEl.innerText = t().operatorVerifiedBadge;
+                opBadgeEl.className = "verified-pill";
+                rewardAccEl.innerText = t().rewardAccountActive(currentUser.username, isTestSession);
+            } else {
+                opStatusEl.innerText = t().signInPending;
+                opStatusEl.style.color = "var(--pi-purple)";
+                opHandleEl.innerText = t().operatorPendingHandle;
+                opBadgeEl.innerText = t().operatorPendingBadge;
+                opBadgeEl.className = "pending-pill";
+                rewardAccEl.innerText = t().rewardAccountPending;
+            }
+
+            document.getElementById('sender-handle').innerText = activeBot.sender;
+            document.getElementById('receiver-handle').innerText = activeBot.receiver;
+
+            const isCall = activeBot.type === 'call';
+            document.getElementById('drive-instruction').innerHTML = isCall ? t().callInstruction : t().driveInstruction;
+
+            updateProtocolStrip();
+            updateBotCardsBadges();
+            updateLearnUI();
+            updateTrustUI();
+        }
+
+        function toggleLanguage() {
+            lang = lang === 'tr' ? 'en' : 'tr';
+            applyStaticTranslations();
+        }
+
+        async function piAuthenticate() {
+            if (!consentAccepted) {
+                alert(t().alertConsentRequired);
+                openConsentModal();
+                return;
+            }
+            try {
+                if (window.Pi && typeof window.Pi.authenticate === 'function') {
+                    const auth = await window.Pi.authenticate(['username', 'payments', 'wallet_address'], () => {});
+                    if (auth && auth.user && auth.user.username) {
+                        currentUser = auth.user;
+                        isTestSession = false;
+                        addLog(`[Pi Sign-In] @${currentUser.username} doğrulandı.`);
+                        applyStaticTranslations();
+                        return;
+                    }
+                }
+            } catch (_) {}
+
+            currentUser = { username: "test_pioneer" };
+            isTestSession = true;
+            addLog(t().logTestSignIn(currentUser.username));
+            applyStaticTranslations();
+        }
+
+        function loop() {
+            try {
+                stepSimulationEntities();
+                drawSim();
+            } catch (err) {
+                addLog(`[GUARD] Simülasyon döngüsü korundu: ${err && err.message ? err.message : "unknown"}`);
+            }
+            requestAnimationFrame(loop);
+        }
+
+        /* === KULLANICI ÖZEL JS / EK KOD ALANI === */
+
+        applyStaticTranslations();
+        addLog(t().logInit);
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
+```[cite: 3]
+
